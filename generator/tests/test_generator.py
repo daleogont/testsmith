@@ -2,11 +2,13 @@
 import json
 import subprocess
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
 import pytest
 
-from generator.llm import BudgetExceeded, ClaudeClient, LLMError
+from generator.llm import BudgetExceeded, ClaudeClient, LLMError, OllamaClient, make_client
 from generator.parsing import AnswerFormatError, parse_answer, render_test_file
 from generator.pipeline import generate_tests
 from generator.problem import load_mbpp_problem, problem_from_code
@@ -107,6 +109,75 @@ def test_budget_stops_new_calls_but_not_cached_ones(tmp_path):
     with pytest.raises(BudgetExceeded):
         client.ask("s", "other", {})
     assert client.ask("s", "u", {}).cached
+
+
+# --- local model through Ollama ---
+
+@pytest.fixture
+def fake_ollama():
+    """A small local web server that answers like Ollama."""
+    state = SimpleNamespace(requests=[], status=200, reply={
+        "model": "tiny", "message": {"content": GOOD_ANSWER}, "done_reason": "stop",
+        "prompt_eval_count": 100, "eval_count": 200,
+    })
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            state.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(state.status)
+            self.end_headers()
+            self.wfile.write(json.dumps(state.reply).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    state.url = f"http://127.0.0.1:{server.server_port}/api/chat"
+    yield state
+    server.shutdown()
+    server.server_close()
+
+
+def test_ollama_answer_is_parsed_and_cached(tmp_path, fake_ollama):
+    llm = OllamaClient("ollama/tiny", cache_dir=tmp_path, url=fake_ollama.url)
+    first, second = generate_tests(PROBLEM, llm), generate_tests(PROBLEM, llm)
+    assert len(first.tests) == 3
+    assert (first.answer.cached, second.answer.cached) == (False, True)
+    assert llm.tokens_used == 300
+    assert len(fake_ollama.requests) == 1
+    assert fake_ollama.requests[0]["model"] == "tiny"
+
+
+def test_ollama_uses_the_sample_number_as_seed(tmp_path, fake_ollama):
+    llm = OllamaClient("tiny", cache_dir=tmp_path, url=fake_ollama.url)
+    llm.ask("s", "u", {})
+    llm.ask("s", "u", {}, sample=1)
+    assert [r["options"]["seed"] for r in fake_ollama.requests] == [0, 1]
+
+
+def test_ollama_cut_off_answer_raises_and_is_not_cached(tmp_path, fake_ollama):
+    fake_ollama.reply["done_reason"] = "length"
+    with pytest.raises(LLMError, match="length"):
+        OllamaClient("tiny", cache_dir=tmp_path, url=fake_ollama.url).ask("s", "u", {})
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_ollama_error_message_is_shown(tmp_path, fake_ollama):
+    fake_ollama.status, fake_ollama.reply = 404, {"error": "model 'tiny' not found"}
+    with pytest.raises(LLMError, match="404.*not found"):
+        OllamaClient("tiny", cache_dir=tmp_path, url=fake_ollama.url).ask("s", "u", {})
+
+
+def test_ollama_not_running_gives_a_clear_error(tmp_path):
+    with pytest.raises(LLMError, match="is it running"):
+        OllamaClient("tiny", cache_dir=tmp_path, url="http://127.0.0.1:1/api/chat").ask("s", "u", {})
+
+
+def test_model_name_picks_the_client(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "ollama/tiny")
+    assert isinstance(make_client(), OllamaClient) and make_client().model == "tiny"
+    assert isinstance(make_client("claude-haiku-5-5"), ClaudeClient)
 
 
 # --- parsing ---
