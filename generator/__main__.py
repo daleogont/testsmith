@@ -8,7 +8,7 @@ from pathlib import Path
 import anthropic
 from dotenv import load_dotenv
 
-from .llm import BudgetExceeded, ClaudeClient, LLMError
+from .llm import BudgetExceeded, LLMError, make_client
 from .parsing import AnswerFormatError
 from .pipeline import generate_tests
 from .problem import load_mbpp_problem
@@ -20,7 +20,7 @@ def main() -> int:
     parser.add_argument("--mbpp", type=Path, default=Path("data/raw/sanitized-mbpp.json"))
     parser.add_argument("--task-id", type=int, required=True)
     parser.add_argument("--out", type=Path, default=Path("generator/output"))
-    parser.add_argument("--model", help="overrides LLM_MODEL")
+    parser.add_argument("--model", help="overrides LLM_MODEL, e.g. ollama/qwen2.5-coder:3b")
     parser.add_argument("--sample", type=int, default=0, help="change to get a fresh answer")
     parser.add_argument("--dry-run", action="store_true", help="print the prompt, call nothing")
     args = parser.parse_args()
@@ -35,7 +35,7 @@ def main() -> int:
         return 0
 
     try:
-        result = generate_tests(problem, ClaudeClient(model=args.model), sample=args.sample)
+        result = generate_tests(problem, make_client(args.model), sample=args.sample)
     except (anthropic.AnthropicError, LLMError, BudgetExceeded, AnswerFormatError) as error:
         print(f"Generation failed: {error}", file=sys.stderr)
         return 1

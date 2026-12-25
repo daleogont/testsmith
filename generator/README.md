@@ -11,6 +11,8 @@ Run everything from the repo root.
 2. Copy `.env.example` to `.env` and set `LLM_API_KEY` to a Claude API key.
    `LLM_MODEL` is optional, the default is `claude-opus-5-6`.
    Without a key in `.env`, a sign-in also works: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+   To use a free model on your own computer instead, install [Ollama](https://ollama.com), run
+   `ollama pull qwen2.5-coder:3b` and set `LLM_MODEL=ollama/qwen2.5-coder:3b`. No key needed.
 3. `python data/prepare_mbpp.py` downloads the MBPP problems.
 
 ## Use
@@ -49,7 +51,7 @@ result.rejected    # rejected tests, each with a reason
 |---|---|
 | `problem.py` | Reads the function with `ast` and takes its name and signature |
 | `prompts.py` | System prompt, user prompt and the JSON schema for the answer |
-| `llm.py` | Calls Claude, caches answers, enforces a token budget |
+| `llm.py` | Calls Claude or a local Ollama model, caches answers, enforces a token budget |
 | `parsing.py` | Checks each test and builds the pytest file |
 | `pipeline.py` | Connects the steps: one prompt, one answer, one file |
 
@@ -65,6 +67,8 @@ result.rejected    # rejected tests, each with a reason
 - **Reproducibility.** Current Claude models reject `temperature` and have no seed. We store the
   full request and answer in `.cache/`, keyed by a SHA-256 of the request. Any change to the
   prompt, model or settings gives a new key. `--sample 1` asks for a second, independent answer.
+  Local models do accept both, so for Ollama we send a temperature of 0.2 and use the sample
+  number as the seed. Both are stored with the request.
 - **No fallback model.** The API can hand a refused request to another model. We leave that off,
   because every answer in the evaluation must come from the model we report.
 - **Generated code is never executed here.** That is the sandbox's job.
