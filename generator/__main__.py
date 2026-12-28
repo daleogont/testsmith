@@ -47,7 +47,7 @@ def main() -> int:
     (folder / "result.json").write_text(
         json.dumps(asdict(result), indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    source = "cache" if result.answer.cached else "API"
+    source = "cached answer" if result.answer.cached else "new answer"
     print(f"{len(result.tests)} tests, {len(result.rejected)} rejected ({source}): {test_path}")
     for test in result.rejected:
         print(f"  rejected: {test.reason}")

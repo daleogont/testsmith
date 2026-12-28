@@ -199,9 +199,17 @@ def test_bad_tests_are_rejected_with_a_reason_and_good_ones_kept():
     assert len(reasons) == 5
     assert reasons[0].startswith("syntax error")
     assert "must start with test_" in reasons[1]
-    assert "exactly one" in reasons[2]
+    assert "only test functions" in reasons[2]
     assert "unknown category" in reasons[3]
     assert reasons[4] == "no code"
+
+
+def test_several_tests_in_one_item_are_split():
+    code = "def test_a():\n    assert clamp(1, 0, 2) == 1\ndef test_b():\n    assert clamp(3, 0, 2) == 2"
+    tests, rejected = parse_answer(answer(item(code, "boundary"), item(code)), "clamp")
+    assert [t.name for t in tests] == ["test_a", "test_b", "test_a_2", "test_b_2"]
+    assert [t.category for t in tests] == ["boundary", "boundary", "normal", "normal"]
+    assert rejected == []
 
 
 def test_duplicate_names_are_made_unique():

@@ -41,14 +41,14 @@ def parse_answer(text: str, function_name: str) -> tuple[list[GeneratedTest], li
             rejected.append(RejectedTest("no code", repr(item)))
             continue
         try:
-            test = _parse_test(item, code, function_name, used_names)
+            tests = _parse_tests(item, code, function_name, used_names)
         except SyntaxError as error:
             rejected.append(RejectedTest(f"syntax error: {error.msg} (line {error.lineno})", code))
         except ValueError as error:
             rejected.append(RejectedTest(str(error), code))
         else:
-            used_names.add(test.name)
-            accepted.append(test)
+            used_names.update(test.name for test in tests)
+            accepted.extend(tests)
     return accepted, rejected
 
 
@@ -75,7 +75,10 @@ def _load_items(text: str) -> list:
     return data["tests"]
 
 
-def _parse_test(item: dict, code: str, function_name: str, used_names: set[str]) -> GeneratedTest:
+def _parse_tests(
+    item: dict, code: str, function_name: str, used_names: set[str]
+) -> list[GeneratedTest]:
+    """Usually gives one test. Small local models sometimes put several in one item."""
     category = item.get("category")
     if category not in CATEGORIES:
         raise ValueError(f"unknown category: {category!r}")
@@ -85,18 +88,19 @@ def _parse_test(item: dict, code: str, function_name: str, used_names: set[str])
     except ValueError as error:  # e.g. null bytes, on some Python versions
         raise ValueError(f"cannot be parsed: {error}") from error
     import_nodes = [n for n in body if isinstance(n, (ast.Import, ast.ImportFrom))]
-    others = [n for n in body if n not in import_nodes]
-    if len(others) != 1 or not isinstance(others[0], ast.FunctionDef):
-        raise ValueError("expected exactly one test function")
-    function = others[0]
-    if not function.name.startswith("test_"):
-        raise ValueError(f"function name must start with test_: {function.name}")
-
-    # pytest silently keeps only the last of two functions with the same name.
-    base, number = function.name, 2
-    while function.name in used_names:
-        function.name = f"{base}_{number}"
-        number += 1
+    functions = [n for n in body if n not in import_nodes]
+    if not functions or not all(isinstance(n, ast.FunctionDef) for n in functions):
+        raise ValueError("expected only test functions")
+    taken = set(used_names)
+    for function in functions:
+        if not function.name.startswith("test_"):
+            raise ValueError(f"function name must start with test_: {function.name}")
+        # pytest silently keeps only the last of two functions with the same name.
+        base, number = function.name, 2
+        while function.name in taken:
+            function.name = f"{base}_{number}"
+            number += 1
+        taken.add(function.name)
 
     # The file header already imports the function under test from the right module.
     imports = tuple(
@@ -105,6 +109,8 @@ def _parse_test(item: dict, code: str, function_name: str, used_names: set[str])
         if function_name not in [alias.name for alias in node.names]
     )
     # ast.unparse drops comments and gives every test the same formatting.
-    return GeneratedTest(
-        function.name, category, str(item.get("explanation", "")), ast.unparse(function), imports
-    )
+    explanation = str(item.get("explanation", ""))
+    return [
+        GeneratedTest(function.name, category, explanation, ast.unparse(function), imports)
+        for function in functions
+    ]
