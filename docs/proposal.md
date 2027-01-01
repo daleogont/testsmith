@@ -214,7 +214,7 @@ Each phase ends with a working, committed state, a tagged release with a changel
 ## 15. Repository rules
 
 - `docs/proposal.md` is the first commit; `PROGRESS.md` is updated at least weekly with contributors and links.
-- `main` is protected: work goes on `feature/...`, `fix/...` or `docs/...` branches and is merged by pull request with one approval.
+- `main` is protected: team members work on `feature/...`, `fix/...` or `docs/...` branches and merge through pull requests with one approval (from the team lead or another member). The team lead may push directly to `main` with small, clearly named commits.
 - The backlog is kept as GitHub issues with acceptance criteria.
 - Releases `v0.1`, `v0.2` and `v1.0` are tagged with changelogs.
 - No API keys, private data or dataset copies in the repository.

@@ -15,9 +15,12 @@ React · FastAPI · PostgreSQL · Docker Compose · LLM API
 [MBPP — Mostly Basic Python Problems](https://github.com/google-research/google-research/tree/master/mbpp) (Google Research, CC BY 4.0). Downloaded by script; not stored in this repository.
 
 ## Workflow
-- `main` is protected: all changes go through pull requests with one approval.
+- `main` is protected: team members merge through pull requests with one approval (from the team lead or another member). The team lead may push directly to `main` with small, clearly named commits.
 - Branches: `feature/...`, `fix/...`, `docs/...`
 - Every task is a GitHub issue with acceptance criteria.
 - Never commit API keys: copy `.env.example` to `.env` locally.
 
-Setup instructions will be added with the Docker Compose setup.
+## Setup
+1. Copy `.env.example` to `.env` and fill in the values
+2. `docker compose up --build`
+3. Frontend: http://localhost:5173 · API: http://localhost:8000/health
