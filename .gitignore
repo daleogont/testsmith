@@ -15,7 +15,7 @@ node_modules/
 dist/
 
 # data and outputs
-data/
+data/raw/
 *.log
 
 # IDE / OS
