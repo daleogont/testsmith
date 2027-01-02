@@ -6,7 +6,7 @@ TestSmith uses an LLM to generate unit tests for Python functions, then measures
 > Team: Daniil Hontar (lead), Elif Sila Okutucu, Nisarga
 
 ## Status
-🚧 Phase 1 — Foundation. See [PROGRESS.md](PROGRESS.md) for the weekly log and [docs/proposal.md](docs/proposal.md) for the full plan.
+✅ Phase 1 — Foundation (v0.1) · 🚧 Phase 2 — Core pipeline. See [PROGRESS.md](PROGRESS.md) and [docs/proposal.md](docs/proposal.md).
 
 ## Planned stack
 React · FastAPI · PostgreSQL · Docker Compose · LLM API
@@ -22,5 +22,12 @@ React · FastAPI · PostgreSQL · Docker Compose · LLM API
 
 ## Setup
 1. Copy `.env.example` to `.env` and fill in the values
-2. `docker compose up --build`
-3. Frontend: http://localhost:5173 · API: http://localhost:8000/health
+2. Build the sandbox image: `docker build -t testsmith-sandbox sandbox/`
+3. `docker compose up --build`
+4. Frontend: http://localhost:5173 · API: http://localhost:8000/health
+
+On macOS, enable Docker Desktop → Settings → Advanced → "Allow the default Docker socket to be used", or run `export DOCKER_HOST=unix://$HOME/.docker/run/docker.sock` before running the backend tests.
+
+## Tests
+- Backend and sandbox: `cd backend && pytest -v`
+- Mutants and generator: `python -m pytest mutants generator/tests -v`
